@@ -1,67 +1,97 @@
+
 import os
 import logging
-from telegram import Update
+from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import (
-    ApplicationBuilder,
-    CommandHandler,
-    MessageHandler,
-    ContextTypes,
-    filters,
+    ApplicationBuilder, CommandHandler, MessageHandler,
+    ContextTypes, filters
 )
 
 logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_ID = 8460637857
 
-WELCOME_UZ = (
-    "Assalomu alaykum! ZARMAKON'ga xush kelibsiz! ✨\n\n"
-    "Nafosat va ishonch bir joyda.\n"
-    "Sizga qanday yordam bera olamiz?\n\n"
-    "Taqinchoq tanlash yoki buyurtma berish uchun yozing."
-)
+products = {}
 
-WELCOME_RU = (
-    "Здравствуйте! Добро пожаловать в ZARMAKON! ✨\n\n"
-    "Элегантность и доверие в одном месте.\n"
-    "Чем мы можем вам помочь?\n\n"
-    "Напишите нам, чтобы выбрать украшение или оформить заказ."
-)
+def is_admin(update):
+    return update.effective_user.id == ADMIN_ID
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        WELCOME_UZ + "\n\n🇷🇺 Для русского языка напишите: Русский"
-    )
-
-async def reply_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    message = update.message.text.strip()
-    lower = message.lower()
-
-    if lower in ["русский", "руский", "по-русски"]:
-        await update.message.reply_text(WELCOME_RU)
-    elif any(word in lower for word in ["narx", "цена", "стоимость"]):
+    if is_admin(update):
+        keyboard = [
+            ["➕ Mahsulot qo‘shish", "📦 Mahsulotlar"],
+            ["🗑 Mahsulotni o‘chirish"]
+        ]
         await update.message.reply_text(
-            "Mahsulot narxini bilish uchun qaysi taqinchoq "
-            "sizni qiziqtirayotganini yozing.\n\n"
-            "Чтобы узнать цену, напишите, какое украшение вас интересует."
-        )
-    elif any(word in lower for word in ["buyurtma", "заказ", "заказать"]):
-        await update.message.reply_text(
-            "Buyurtma uchun ism-familiyangiz va telefon raqamingizni yozing. "
-            "Xodimimiz siz bilan bog‘lanadi.\n\n"
-            "Для заказа отправьте имя и номер телефона."
+            "Assalomu alaykum, Marufjon! 👑\n"
+            "ZARMAKON admin paneliga xush kelibsiz.",
+            reply_markup=ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
         )
     else:
         await update.message.reply_text(
-            "Rahmat! ✨ ZARMAKON jamoasi sizga yordam berishga tayyor. "
-            "Savolingizni batafsilroq yozing.\n\n"
-            "Спасибо! ✨ Команда ZARMAKON готова вам помочь."
+            "Assalomu alaykum! ZARMAKON'ga xush kelibsiz! ✨\n"
+            "Nafosat va ishonch bir joyda.\n"
+            "Mahsulotlarimiz haqida bilish uchun yozing."
         )
+
+async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    message = update.message.text.strip()
+
+    if user_id == ADMIN_ID:
+        if message == "➕ Mahsulot qo‘shish":
+            context.user_data["adding"] = "name"
+            await update.message.reply_text("Mahsulot nomini yuboring:")
+        elif message == "📦 Mahsulotlar":
+            if not products:
+                await update.message.reply_text("Hozircha mahsulot yo‘q.")
+            else:
+                for name, price in products.items():
+                    await update.message.reply_text(f"💎 {name}\nNarxi: {price}")
+        elif message == "🗑 Mahsulotni o‘chirish":
+            context.user_data["deleting"] = True
+            await update.message.reply_text("O‘chiriladigan mahsulot nomini yozing.")
+        elif context.user_data.get("deleting"):
+            name = message
+            if name in products:
+                del products[name]
+                await update.message.reply_text("Mahsulot o‘chirildi.")
+            else:
+                await update.message.reply_text("Bunday mahsulot topilmadi.")
+            context.user_data["deleting"] = False
+        elif context.user_data.get("adding") == "name":
+            context.user_data["product_name"] = message
+            context.user_data["adding"] = "price"
+            await update.message.reply_text("Mahsulot narxini so‘mda yozing:")
+        elif context.user_data.get("adding") == "price":
+            try:
+                price = int(message.replace(" ", ""))
+                name = context.user_data["product_name"]
+                products[name] = price
+                context.user_data.clear()
+                await update.message.reply_text(
+                    f"✅ {name} qo‘shildi.\nNarxi: {price:,} so‘m"
+                )
+            except ValueError:
+                await update.message.reply_text("Narxni faqat raqam bilan yozing.")
+        else:
+            await update.message.reply_text("Admin menyusidan foydalaning: /start")
+    else:
+        if not products:
+            await update.message.reply_text(
+                "Hozircha mahsulotlar katalogi tayyorlanmoqda. ✨"
+            )
+        else:
+            text = "💎 ZARMAKON mahsulotlari:\n\n"
+            for name, price in products.items():
+                text += f"• {name} — {price:,} so‘m\n"
+            await update.message.reply_text(text)
 
 if not TOKEN:
     raise RuntimeError("BOT_TOKEN environment variable is missing")
 
 app = ApplicationBuilder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
-app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, reply_message))
-
+app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, message_handler))
 app.run_polling()
