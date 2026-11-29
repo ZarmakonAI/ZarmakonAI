@@ -357,6 +357,7 @@ async def show_edit_list(chat_id, context):
 # =========================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    
     context.user_data.clear()
 
     if is_admin(update):
@@ -366,15 +367,16 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=admin_keyboard()
         )
     else:
-    await update.message.reply_text(
-        "Assalomu alaykum! 👑\n\n"
-        "ZARMAKON — oltin nafislik, betakror did "
-        "va yuksak ishonch uyg‘unligi.\n\n"
-        "Hashamat olamiga xush kelibsiz. ✨"
-    )
-    await show_catalog(
-        update.effective_chat.id, context
-    )
+        await update.message.reply_text(
+            "Assalomu alaykum! 👑\n\n"
+            "ZARMAKON — oltin nafislik, betakror did "
+            "va yuksak ishonch uyg‘unligi.\n\n"
+            "Hashamat olamiga xush kelibsiz. ✨"
+        )
+        await show_catalog(
+            update.effective_chat.id, context
+        )
+
 
 
 # =========================
