@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#21152f">
+<title>ZARMAKON | The Art of Gold</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#160f20;color:#f7eddb;font-family:Arial,sans-serif}
+header{padding:22px 18px;background:#21152f;text-align:center;border-bottom:1px solid #92713d}
+.logo{font-family:Georgia,serif;font-size:30px;letter-spacing:5px;color:#e8c77c}
+.sub{font-size:10px;letter-spacing:4px;color:#c6a56a;margin-top:5px}
+main{padding:16px;max-width:650px;margin:auto}
+.hero{padding:25px 18px;border-radius:16px;background:linear-gradient(140deg,#392447,#1c1327);text-align:center;margin-bottom:22px}
+.hero h1{font-family:Georgia,serif;color:#e8c77c;font-weight:normal}
+.hero p{color:#d5c5ad;font-size:13px}
+h2{font-family:Georgia,serif;color:#e8c77c;font-weight:normal}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.card{background:#261b31;border:1px solid #49364f;border-radius:13px;overflow:hidden}
+.card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+.card-info{padding:11px}
+.card h3{font-size:15px;margin:0 0 8px}
+.price{color:#e8c77c;font-weight:bold;font-size:13px}
+button{border:0;cursor:pointer;font-weight:bold}
+.open{width:100%;margin-top:10px;padding:11px;background:#c7a15c;color:#21152f;border-radius:8px}
+.back{background:none;color:#e8c77c;padding:10px 0;font-size:14px}
+.hidden{display:none!important}
+.detail-title{font-family:Georgia,serif;color:#e8c77c;font-size:25px}
+.description{color:#d5c5ad;line-height:1.6;font-size:14px}
+.specs{background:#261b31;border-radius:12px;padding:14px;margin:15px 0}
+.spec{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #49364f;font-size:14px}
+.spec:last-child{border:0}
+.gallery{display:flex;gap:10px;overflow-x:auto;padding:10px 2px 16px;scroll-snap-type:x mandatory}
+.gallery img{width:110px;height:110px;flex-shrink:0;object-fit:cover;border-radius:10px;border:1px solid #9b7945;scroll-snap-align:start;cursor:pointer}
+.order{width:100%;padding:16px;background:linear-gradient(90deg,#b78b42,#efd18b);color:#21152f;border-radius:10px;font-size:15px;margin-top:10px}
+.viewer{position:fixed;inset:0;background:#08060bea;z-index:10;display:flex;align-items:center;justify-content:center;padding:15px}
+.viewer img{max-width:100%;max-height:85vh;object-fit:contain}
+.close{position:absolute;top:20px;right:20px;background:#392744;color:white;border-radius:50%;width:42px;height:42px;font-size:24px}
+footer{text-align:center;color:#9c8a76;padding:25px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ZARMAKON</div>
+  <div class="sub">THE ART OF GOLD</div>
+</header>
+<main>
+<section id="catalog">
+  <div class="hero">
+    <h1>Nafosat va ishonch bir joyda</h1>
+    <p>Har bir taqinchoqda nafislik, har bir detalda mukammallik.</p>
+  </div>
+  <h2>Bizning kolleksiya</h2>
+  <div class="products" id="products"></div>
+</section>
+
+<section id="detail" class="hidden">
+  <button class="back" onclick="goBack()">← Katalogga qaytish</button>
+  <div class="detail-title" id="pname"></div>
+  <p class="description" id="pdesc"></p>
+  <div class="specs" id="specs"></div>
+  <h2>Mahsulot galereyasi</h2>
+  <div class="gallery" id="gallery"></div>
+  <button class="order" onclick="orderProduct()">🛍 BUYURTMA BERISH</button>
+</section>
+</main>
+<footer>ZARMAKON · NAFOSAT VA ISHONCH BIR JOYDA</footer>
+
+<div id="viewer" class="viewer hidden" onclick="closeViewer()">
+  <button class="close" onclick="closeViewer()">×</button>
+  <img id="largeImage" src="" alt="Mahsulot rasmi">
+</div>
+
+<script>
+const products = [
+ {
+  id:1,name:"Kapalak",price:"2 000 000 so‘m",
+  description:"Nafis va zamonaviy uslubdagi oltin taqinchoq.",
+  weight:"5.2 g",purity:"585",
+  images:[
+   "https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=700",
+   "https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=700",
+   "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=700"
+  ]
+ },
+ {
+  id:2,name:"Tuya",price:"3 000 000 so‘m",
+  description:"O‘ziga xos dizayn va nafis ishlov.",
+  weight:"7.1 g",purity:"585",
+  images:[
+   "https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=700",
+   "https://images.unsplash.com/photo-1603561596112-0a132b757442?w=700"
+  ]
+ }
+];
+let selected=null;
+function renderCatalog(){
+ document.getElementById("products").innerHTML=products.map(p=>`
+ <div class="card">
+  <img src="${p.images[0]}" alt="${p.name}">
+  <div class="card-info">
+   <h3>${p.name}</h3>
+   <div class="price">${p.price}</div>
+   <button class="open" onclick="showProduct(${p.id})">Mahsulotni ko‘rish</button>
+  </div>
+ </div>`).join("");
+}
+function showProduct(id){
+ selected=products.find(p=>p.id===id);
+ if(!selected)return;
+ document.getElementById("catalog").classList.add("hidden");
+ document.getElementById("detail").classList.remove("hidden");
+ document.getElementById("pname").textContent=selected.name;
+ document.getElementById("pdesc").textContent=selected.description;
+ document.getElementById("specs").innerHTML=`
+ <div class="spec"><span>Narxi</span><b>${selected.price}</b></div>
+ <div class="spec"><span>Vazni</span><b>${selected.weight}</b></div>
+ <div class="spec"><span>Proba</span><b>${selected.purity}</b></div>`;
+ document.getElementById("gallery").innerHTML=selected.images.map(src=>
+  `<img src="${src}" alt="${selected.name}" onclick="openViewer('${src}')">`
+ ).join("");
+ window.scrollTo(0,0);
+}
+function goBack(){
+ document.getElementById("detail").classList.add("hidden");
+ document.getElementById("catalog").classList.remove("hidden");
+ window.scrollTo(0,0);
+}
+function openViewer(src){
+ document.getElementById("largeImage").src=src;
+ document.getElementById("viewer").classList.remove("hidden");
+}
+function closeViewer(){
+ document.getElementById("viewer").classList.add("hidden");
+}
+function orderProduct(){
+ if(!selected)return;
+ if(window.Telegram?.WebApp){
+  window.Telegram.WebApp.sendData(JSON.stringify({
+   action:"order",product_id:selected.id
+  }));
+ }else{
+  alert("Buyurtma: "+selected.name);
+ }
+}
+renderCatalog();
+</script>
+</body>
+</html>
