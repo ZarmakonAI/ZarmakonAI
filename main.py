@@ -366,14 +366,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=admin_keyboard()
         )
     else:
-        await update.message.reply_text(
-            "Assalomu alaykum!\n\n"
-            "ZARMAKON — nafislik va ishonch mujassam maskan. ✨\n\n"
-            "Premium zargarlik mahsulotlarimiz katalogini ko‘ring."
-        )
-        await show_catalog(
-            update.effective_chat.id, context
-        )
+    await update.message.reply_text(
+        "Assalomu alaykum! 👑\n\n"
+        "ZARMAKON — oltin nafislik, betakror did "
+        "va yuksak ishonch uyg‘unligi.\n\n"
+        "Hashamat olamiga xush kelibsiz. ✨"
+    )
+    await show_catalog(
+        update.effective_chat.id, context
+    )
 
 
 # =========================
