@@ -10,7 +10,8 @@ from telegram import (
     ReplyKeyboardMarkup,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
-    InputMediaPhoto
+    InputMediaPhoto,
+    InputMediaVideo
 )
 from telegram.ext import (
     ApplicationBuilder,
@@ -171,7 +172,7 @@ def delete_product(product_id):
 def get_product_media(product_id):
     with db() as conn:
         return conn.execute(
-            "SELECT * FROM product_media WHERE product_id=?",
+            "SELECT * FROM product_media WHERE product_id=? ORDER BY id ASC",
             (product_id,)
         ).fetchall()
 
@@ -295,6 +296,7 @@ async def show_catalog(chat_id, context, page=0):
         )
 
 
+
 async def show_product(chat_id, context, product_id):
     product = get_product(product_id)
 
@@ -307,18 +309,6 @@ async def show_product(chat_id, context, product_id):
 
     media = get_product_media(product_id)
 
-    photos = [
-        item["file_id"]
-        for item in media
-        if item["media_type"] == "photo"
-    ]
-
-    videos = [
-        item["file_id"]
-        for item in media
-        if item["media_type"] == "video"
-    ]
-
     caption = product_text(product)
 
     keyboard = InlineKeyboardMarkup([
@@ -328,31 +318,62 @@ async def show_product(chat_id, context, product_id):
         )]
     ])
 
-    if photos:
-        await context.bot.send_photo(
-            chat_id=chat_id,
-            photo=photos[0],
-            caption=caption,
-            reply_markup=keyboard
-        )
-    else:
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=caption,
-            reply_markup=keyboard
-        )
+    # Avval mahsulot ma'lumotlari va buyurtma tugmasi
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=caption,
+        reply_markup=keyboard
+    )
 
-    for photo in photos[1:]:
-        await context.bot.send_photo(
-            chat_id=chat_id,
-            photo=photo
-        )
+    # Barcha rasmlar va videolarni tartib bilan tayyorlash
+    media_items = []
 
-    for video in videos:
-        await context.bot.send_video(
-            chat_id=chat_id,
-            video=video
-        )
+    for item in media:
+        if item["media_type"] == "photo":
+            media_items.append(
+                ("photo", item["file_id"])
+            )
+        elif item["media_type"] == "video":
+            media_items.append(
+                ("video", item["file_id"])
+            )
+
+    # Albomlarni 10 tadan yuborish
+    for i in range(0, len(media_items), 10):
+        batch = media_items[i:i + 10]
+
+        if len(batch) == 1:
+            media_type, file_id = batch[0]
+
+            if media_type == "photo":
+                await context.bot.send_photo(
+                    chat_id=chat_id,
+                    photo=file_id
+                )
+            else:
+                await context.bot.send_video(
+                    chat_id=chat_id,
+                    video=file_id
+                )
+
+        else:
+            album = []
+
+            for media_type, file_id in batch:
+                if media_type == "photo":
+                    album.append(
+                        InputMediaPhoto(media=file_id)
+                    )
+                else:
+                    album.append(
+                        InputMediaVideo(media=file_id)
+                    )
+
+            await context.bot.send_media_group(
+                chat_id=chat_id,
+                media=album
+            )
+
 
 
 # =========================
