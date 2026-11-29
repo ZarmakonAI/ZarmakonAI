@@ -196,6 +196,15 @@ def admin_keyboard():
     ], resize_keyboard=True)
 
 
+def customer_keyboard():
+    return ReplyKeyboardMarkup([
+        ["📖 Katalogni ko‘rish"],
+        ["🛍 Buyurtma berish"],
+        ["⭐ Sevimlilar"],
+        ["🚚 Yetkazib berish"]
+    ], resize_keyboard=True)
+
+
 def product_text(product):
     return (
         f"💎 ZARMAKON\n\n"
@@ -357,7 +366,6 @@ async def show_edit_list(chat_id, context):
 # =========================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    
     context.user_data.clear()
 
     if is_admin(update):
@@ -371,7 +379,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "Assalomu alaykum! 👑\n\n"
             "ZARMAKON — oltin nafislik, betakror did "
             "va yuksak ishonch uyg‘unligi.\n\n"
-            "Hashamat olamiga xush kelibsiz. ✨"
+            "Hashamat olamiga xush kelibsiz. ✨",
+            reply_markup=customer_keyboard()
         )
         await show_catalog(
             update.effective_chat.id, context
@@ -544,6 +553,8 @@ async def media_handler(update, context):
 # ASOSIY XABARLAR
 # =========================
 
+
+    
 async def message_handler(update, context):
     message = update.message
 
@@ -553,13 +564,62 @@ async def message_handler(update, context):
     text = message.text.strip()
     admin = is_admin(update)
     flow = context.user_data.get("flow")
+    order = context.user_data.get("order")
+
+    if not admin and text == "🛍 Buyurtma berish":
+        context.user_data["order"] = {"step": "product"}
+        await message.reply_text(
+            "💎 Qaysi mahsulotga buyurtma bermoqchisiz?\n"
+            "Mahsulot nomini yozing:"
+        )
+        return
+
+    if not admin and order:
+        if order["step"] == "product":
+            order["product"] = text
+            order["step"] = "name"
+            await message.reply_text("Ismingizni yozing:")
+            return
+
+        if order["step"] == "name":
+            order["name"] = text
+            order["step"] = "phone"
+            await message.reply_text(
+                "Telefon raqamingizni yozing:"
+            )
+            return
+
+        if order["step"] == "phone":
+            order["phone"] = text
+
+            await context.bot.send_message(
+                chat_id=ADMIN_ID,
+                text=(
+                    "🛍 YANGI BUYURTMA!\n\n"
+                    f"💎 Mahsulot: {order['product']}\n"
+                    f"👤 Ism: {order['name']}\n"
+                    f"📞 Telefon: {order['phone']}"
+                )
+            )
+
+            context.user_data.pop("order", None)
+
+            await message.reply_text(
+                "Rahmat! 👑 Buyurtmangiz qabul qilindi.\n"
+                "Tez orada siz bilan bog‘lanamiz. ✨"
+            )
+            return
+
+    if not admin and text == "📖 Katalogni ko‘rish":
+        await show_catalog(
+            update.effective_chat.id, context
+        )
+        return
 
     if admin:
-
         if text == "➕ Mahsulot qo‘shish":
             await begin_add(update, context)
             return
-
         if text == "📦 Mahsulotlar" or text == "📖 Katalogni ko‘rish":
             await show_catalog(
                 update.effective_chat.id, context
@@ -656,16 +716,14 @@ async def message_handler(update, context):
         return
 
     matches = search_products(text)
-
+    keyboard = [
+        [InlineKeyboardButton(
+            f"💎 {item['name']} — {item['price']:,} so‘m",
+            callback_data=f"product:{item['id']}"
+        )]
+        for item in matches[:20]
+    ]
     if matches:
-        keyboard = [
-            [InlineKeyboardButton(
-                f"💎 {item['name']} — {item['price']:,} so‘m",
-                callback_data=f"product:{item['id']}"
-            )]
-            for item in matches[:20]
-        ]
-
         await message.reply_text(
             f"🔍 Qidiruv natijalari: {len(matches)} ta",
             reply_markup=InlineKeyboardMarkup(keyboard)
@@ -674,8 +732,7 @@ async def message_handler(update, context):
     else:
         await message.reply_text(
             "Kechirasiz, bu mahsulot katalogimizda topilmadi. ✨"
-        )
-
+         )
 
 # =========================
 # BOTNI ISHGA TUSHIRISH
