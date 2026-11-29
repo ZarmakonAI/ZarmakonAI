@@ -220,6 +220,7 @@ def product_text(product):
 # KATALOG
 # =========================
 
+
 async def show_catalog(chat_id, context, page=0):
     items, total = get_products(page)
 
@@ -230,15 +231,41 @@ async def show_catalog(chat_id, context, page=0):
         )
         return
 
-    keyboard = []
-
     for item in items:
-        keyboard.append([
-            InlineKeyboardButton(
-                f"💎 {item['name']} — {item['price']:,} so‘m",
+        media = get_product_media(item["id"])
+
+        photos = [
+            m["file_id"]
+            for m in media
+            if m["media_type"] == "photo"
+        ]
+
+        caption = (
+            f"💎 ZARMAKON\n\n"
+            f"✨ {item['name']}\n"
+            f"💰 Narxi: {item['price']:,} so‘m"
+        )
+
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton(
+                "💎 Mahsulotni ko‘rish",
                 callback_data=f"product:{item['id']}"
-            )
+            )]
         ])
+
+        if photos:
+            await context.bot.send_photo(
+                chat_id=chat_id,
+                photo=photos[0],
+                caption=caption,
+                reply_markup=keyboard
+            )
+        else:
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=caption,
+                reply_markup=keyboard
+            )
 
     navigation = []
 
@@ -259,15 +286,13 @@ async def show_catalog(chat_id, context, page=0):
         )
 
     if navigation:
-        keyboard.append(navigation)
-
-    await context.bot.send_message(
-        chat_id,
-        f"👑 ZARMAKON PREMIUM KATALOG\n\n"
-        f"Jami mahsulotlar: {total}\n"
-        f"Sahifa: {page+1}",
-        reply_markup=InlineKeyboardMarkup(keyboard)
-    )
+        await context.bot.send_message(
+            chat_id,
+            f"👑 ZARMAKON PREMIUM\n"
+            f"Sahifa: {page+1}\n"
+            f"Jami: {total} ta mahsulot",
+            reply_markup=InlineKeyboardMarkup([navigation])
+        )
 
 
 async def show_product(chat_id, context, product_id):
@@ -275,14 +300,10 @@ async def show_product(chat_id, context, product_id):
 
     if not product:
         await context.bot.send_message(
-            chat_id, "Mahsulot topilmadi."
+            chat_id,
+            "Mahsulot topilmadi."
         )
         return
-
-    await context.bot.send_message(
-        chat_id,
-        product_text(product)
-    )
 
     media = get_product_media(product_id)
 
@@ -298,67 +319,40 @@ async def show_product(chat_id, context, product_id):
         if item["media_type"] == "video"
     ]
 
-    if len(photos) >= 2:
-        await context.bot.send_media_group(
-            chat_id,
-            [InputMediaPhoto(photo) for photo in photos[:10]]
-        )
-        for photo in photos[10:]:
-            await context.bot.send_photo(chat_id, photo)
+    caption = product_text(product)
 
-    elif len(photos) == 1:
-        await context.bot.send_photo(chat_id, photos[0])
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton(
+            "🛍 BUYURTMA BERISH",
+            callback_data=f"order:{product_id}"
+        )]
+    ])
+
+    if photos:
+        await context.bot.send_photo(
+            chat_id=chat_id,
+            photo=photos[0],
+            caption=caption,
+            reply_markup=keyboard
+        )
+    else:
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=caption,
+            reply_markup=keyboard
+        )
+
+    for photo in photos[1:]:
+        await context.bot.send_photo(
+            chat_id=chat_id,
+            photo=photo
+        )
 
     for video in videos:
-        await context.bot.send_video(chat_id, video)
-
-
-async def show_delete_list(chat_id, context):
-    items, total = get_products(0)
-
-    if not total:
-        await context.bot.send_message(
-            chat_id, "O‘chirish uchun mahsulot yo‘q."
+        await context.bot.send_video(
+            chat_id=chat_id,
+            video=video
         )
-        return
-
-    keyboard = [
-        [InlineKeyboardButton(
-            f"🗑 {item['name']}",
-            callback_data=f"delete:{item['id']}"
-        )]
-        for item in items
-    ]
-
-    await context.bot.send_message(
-        chat_id,
-        "O‘chiriladigan mahsulotni tanlang:",
-        reply_markup=InlineKeyboardMarkup(keyboard)
-    )
-
-
-async def show_edit_list(chat_id, context):
-    items, total = get_products(0)
-
-    if not total:
-        await context.bot.send_message(
-            chat_id, "Tahrirlash uchun mahsulot yo‘q."
-        )
-        return
-
-    keyboard = [
-        [InlineKeyboardButton(
-            f"✏️ {item['name']}",
-            callback_data=f"editpick:{item['id']}"
-        )]
-        for item in items
-    ]
-
-    await context.bot.send_message(
-        chat_id,
-        "Tahrirlanadigan mahsulotni tanlang:",
-        reply_markup=InlineKeyboardMarkup(keyboard)
-    )
 
 
 # =========================
@@ -407,6 +401,31 @@ async def callback_handler(update: Update, context):
     if data.startswith("product:"):
         product_id = int(data.split(":")[1])
         await show_product(chat_id, context, product_id)
+        return
+
+    if data.startswith("order:"):
+        product_id = int(data.split(":")[1])
+        product = get_product(product_id)
+
+        if not product:
+            await query.message.reply_text(
+                "Mahsulot topilmadi."
+            )
+            return
+
+        context.user_data["order"] = {
+            "step": "name",
+            "product": (
+                f"{product['name']} — "
+                f"{product['price']:,} so‘m"
+            )
+        }
+
+        await query.message.reply_text(
+            f"💎 Tanlangan mahsulot: {product['name']}\n"
+            f"💰 Narxi: {product['price']:,} so‘m\n\n"
+            f"Ismingizni yozing:"
+        )
         return
 
     if not is_admin(update):
@@ -574,11 +593,14 @@ async def message_handler(update, context):
         )
         return
 
+    
     if not admin and order:
         if order["step"] == "product":
             order["product"] = text
             order["step"] = "name"
-            await message.reply_text("Ismingizni yozing:")
+            await message.reply_text(
+                "Ismingizni yozing:"
+            )
             return
 
         if order["step"] == "name":
@@ -609,6 +631,7 @@ async def message_handler(update, context):
                 "Tez orada siz bilan bog‘lanamiz. ✨"
             )
             return
+
 
     if not admin and text == "📖 Katalogni ko‘rish":
         await show_catalog(
